@@ -183,24 +183,44 @@
     // 증시: 페이지(챕터)별 항목. src: y=야후 파이낸스, s=Stooq, fixed=직접 입력값
     stockPages: [
       { title: "국내 증시", rows: [
-        // srcs: 위에서부터 차례로 시도 (ni=네이버 지수, nb/nb2=네이버 채권, y=야후, s=Stooq)
-        { name: "코스피", key: "KOSPI", d: 2, srcs: [ { t: "ni", code: "KOSPI" }, { t: "y", sym: "^KS11" } ] },
-        { name: "코스닥", key: "KOSDAQ", d: 2, srcs: [ { t: "ni", code: "KOSDAQ" }, { t: "y", sym: "^KQ11" } ] },
-        { name: "국고채 10년", key: "KR10Y", kind: "yield", srcs: [ { t: "nb", code: "KR10YT=RR" }, { t: "nb2", code: "KR10YT=RR" }, { t: "s", sym: "10ykry.b" } ] },
+        { name: "코스피", key: "KOSPI", d: 2, srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/securityFe/api/index/KOSPI/basic", code: "KOSPI" },
+            { t: "nx", u: "https://m.stock.naver.com/api/index/KOSPI/basic", code: "KOSPI" },
+            { t: "y", sym: "^KS11" } ] },
+        { name: "코스닥", key: "KOSDAQ", d: 2, srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/securityFe/api/index/KOSDAQ/basic", code: "KOSDAQ" },
+            { t: "nx", u: "https://m.stock.naver.com/api/index/KOSDAQ/basic", code: "KOSDAQ" },
+            { t: "y", sym: "^KQ11" } ] },
+        { name: "국고채 10년", key: "KR10Y", kind: "yield", srcs: [
+            { t: "nb", code: "KR10YT=RR" }, { t: "nb2", code: "KR10YT=RR" }, { t: "s", sym: "10ykry.b" } ] },
         // 기준금리는 실시간 값이 아니라 금통위 결정 때만 바뀝니다. 바뀌면 여기만 수정하세요.
         { name: "기준금리",    src: "fixed", value: "3.25%", note: "26.11.26 인상" }
       ]},
       { title: "미국 증시", rows: [
-        { name: "나스닥",    src: "y", sym: "^IXIC", d: 2 },
-        { name: "S&P 500",   src: "y", sym: "^GSPC", d: 2 },
-        { name: "다우존스",  src: "y", sym: "^DJI",  d: 2 },
-        { name: "달러 환율", src: "y", sym: "KRW=X", d: 2, suffix: "원" }
+        { name: "나스닥", key: "IXIC", d: 2, srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/polling/worldstock/index?reutersCodes=.IXIC", code: ".IXIC" },
+            { t: "y", sym: "^IXIC" } ] },
+        { name: "S&P 500", key: "INX", d: 2, srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/polling/worldstock/index?reutersCodes=.INX", code: ".INX" },
+            { t: "y", sym: "^GSPC" } ] },
+        { name: "다우존스", key: "DJI", d: 2, srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/polling/worldstock/index?reutersCodes=.DJI", code: ".DJI" },
+            { t: "y", sym: "^DJI" } ] },
+        { name: "달러 환율", key: "USDKRW", d: 2, suffix: "원", srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/securityService/marketindex/majors/rpc", code: "FX_USDKRW" },
+            { t: "y", sym: "KRW=X" } ] }
       ]},
       { title: "기타", rows: [
-        { name: "금",          src: "y", sym: "GC=F",    d: 2, prefix: "$" },
-        { name: "비트코인",    src: "y", sym: "BTC-USD", d: 0, prefix: "$" },
-        { name: "이더리움",    src: "y", sym: "ETH-USD", d: 2, prefix: "$" },
-        { name: "유가(WTI)",   src: "y", sym: "CL=F",    d: 2, prefix: "$" }
+        { name: "금", key: "GOLD", d: 2, prefix: "$", srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/securityService/marketindex/metals", code: "GCcv1" },
+            { t: "y", sym: "GC=F" } ] },
+        { name: "비트코인", key: "BTC", d: 0, suffix: "원", srcs: [
+            { t: "up", market: "KRW-BTC" }, { t: "cg", id: "bitcoin" } ] },
+        { name: "이더리움", key: "ETH", d: 0, suffix: "원", srcs: [
+            { t: "up", market: "KRW-ETH" }, { t: "cg", id: "ethereum" } ] },
+        { name: "유가(WTI)", key: "WTI", d: 2, prefix: "$", srcs: [
+            { t: "nx", u: "https://stock.naver.com/api/securityService/marketindex/energy", code: "CLcv1" },
+            { t: "y", sym: "CL=F" } ] }
       ]}
     ],
     pageSeconds: 8,   // 증시 페이지 넘김 간격(초)
@@ -209,6 +229,14 @@
     nightMode: true,
     nightStart: 22,   // 22시부터
     nightEnd: 6,      // 6시까지
+
+    // 내 전용 중계 서버 주소 (Cloudflare Worker). 예: "https://dashboard-proxy.내이름.workers.dev/?url="
+    // 비워 두면 공개 중계 서버만 사용합니다(자주 막힘).
+    proxyUrl: "",
+
+    // GitHub Actions가 5분마다 만들어 주는 시세/뉴스 파일 주소 (비워 두면 사용 안 함)
+    dataUrl: "https://raw.githubusercontent.com/Jy0318/dashboard/data/data.json",
+    dataMaxAgeMin: 180,   // 이 시간보다 오래된 파일은 믿지 않고 공개 중계 서버로 대신함
 
     // 갱신 주기 (분)
     weatherEveryMin: 15,
@@ -220,10 +248,10 @@
   };
 
   // 브라우저가 직접 접근할 수 없는 사이트(CORS)용 중계 서버 (앞쪽부터 시도)
-  var PROXIES = [
-    function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
-    function (u) { return "https://corsproxy.io/?" + encodeURIComponent(u); }
-  ];
+  var PROXIES = [];
+  if (CONFIG.proxyUrl) { PROXIES.push(function (u) { return CONFIG.proxyUrl + encodeURIComponent(u); }); }
+  PROXIES.push(function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); });
+  PROXIES.push(function (u) { return "https://corsproxy.io/?" + encodeURIComponent(u); });
 
   /* ============ 공통 도구 ============ */
   function $(id) { return document.getElementById(id); }
@@ -262,6 +290,24 @@
       httpGet(p, function (err, text) { if (err) { next(); } else { cb(null, text); } });
     }
     next();
+  }
+
+  // GitHub Actions가 만든 data.json 읽기 (1분 이내에 읽은 것은 재사용)
+  var snapshot = null, snapAt = 0;
+  function loadSnapshot(cb) {
+    if (!CONFIG.dataUrl) { cb(); return; }
+    var nowMs = new Date().getTime();
+    if (snapshot && nowMs - snapAt < 60000) { cb(); return; }
+    httpGet(CONFIG.dataUrl + "?t=" + nowMs, function (err, text) {
+      if (!err) {
+        try {
+          var j = JSON.parse(text), age = nowMs - Date.parse(j.updated);
+          if (j && j.stocks && j.feeds && !isNaN(age) && age < CONFIG.dataMaxAgeMin * 60000) { snapshot = j; snapAt = nowMs; }
+          else { snapshot = null; }
+        } catch (e) { snapshot = null; }
+      } else { snapshot = null; }
+      cb();
+    });
   }
 
   function setStamp(id, ok) {
@@ -400,13 +446,20 @@
         next();
       });
     }
-    var first = preferRaw ? viaRaw : viaJson, second = preferRaw ? viaJson : viaRaw;
+    var useRaw = preferRaw || !!CONFIG.proxyUrl;
+    var first = useRaw ? viaRaw : viaJson, second = useRaw ? viaJson : viaRaw;
     first(function () { second(function () { cb(null); }); });
   }
 
   // 여러 주소를 차례로 시도(자체 RSS -> 구글 뉴스 검색 대체)
   function fetchChain(urls, preferRaw, limit, cb) {
-    var i = 0;
+    var i = 0, q;
+    if (snapshot && snapshot.feeds) {
+      for (q = 0; q < urls.length; q++) {
+        var sf = snapshot.feeds[urls[q]];
+        if (sf && sf.length) { cb(sf.slice(0, limit)); return; }
+      }
+    }
     function next() {
       if (i >= urls.length) { cb(null); return; }
       fetchFeed(urls[i++], preferRaw, limit, function (items) { if (items && items.length) { cb(items); } else { next(); } });
@@ -465,7 +518,8 @@
     return picks;
   }
 
-  function updateNews() {
+  function updateNews() { loadSnapshot(updateNewsNow); }
+  function updateNewsNow() {
     var outs = CONFIG.newsSources, K = CONFIG.newsPerSource, pending = outs.length * 3, okCount = 0, allFeeds = {}, i;
     function done() {
       pending--;
@@ -604,6 +658,59 @@
     return { price: price, prev: isNaN(prev) ? price : prev };
   }
 
+  // 네이버 신형 API 공용 해석: 배열/객체 어느 모양이든 code가 들어 있는 항목을 찾아 시세로 변환
+  function isArr(v) { return Object.prototype.toString.call(v) === "[object Array]"; }
+  function firstNum() {
+    var i, v;
+    for (i = 0; i < arguments.length; i++) { v = num(arguments[i]); if (!isNaN(v)) { return v; } }
+    return NaN;
+  }
+  function findNaverEntry(j, code) {
+    if (j && j.closePrice !== undefined && !isArr(j)) { return j; }          // 단일 객체(지수 basic)
+    var pools = [j, j && j.datas, j && j.result, j && j.data, j && j.items, j && j.result && j.result.datas, j && j.result && j.result.items], k, m;
+    for (k = 0; k < pools.length; k++) {
+      var arr = pools[k];
+      if (isArr(arr)) {
+        for (m = 0; m < arr.length; m++) {
+          if (JSON.stringify(arr[m]).indexOf('"' + code + '"') >= 0) { return arr[m]; }
+        }
+      }
+    }
+    return null;
+  }
+  function dirText(e) {
+    var o = e.compareToPreviousPrice || e.fluctuationsType || e.upDownType || null;
+    if (!o) { return ""; }
+    return typeof o === "string" ? o : String(o.name || o.text || o.code || "");
+  }
+  function parseNaverGeneric(text, code) {
+    var e = findNaverEntry(JSON.parse(text), code);
+    if (!e) { return null; }
+    var price = firstNum(e.closePrice, e.calcPrice, e.nowPrice, e.tradePrice);
+    if (isNaN(price)) { return null; }
+    var diff = firstNum(e.compareToPreviousClosePrice, e.fluctuations, e.change, e.prevChangePrice);
+    var ratio = firstNum(e.fluctuationsRatio);
+    var dir = dirText(e);
+    if (!isNaN(diff)) {
+      if (/FALL|DOWN|하락/i.test(dir)) { diff = -Math.abs(diff); }
+      else if (/RIS|UP|상승/i.test(dir)) { diff = Math.abs(diff); }
+    } else if (!isNaN(ratio)) { diff = price - price / (1 + ratio / 100); }
+    else { diff = 0; }
+    return { price: price, prev: price - diff };
+  }
+  // 업비트: [{trade_price, prev_closing_price, ...}] (원화)
+  function parseUpbit(text) {
+    var j = JSON.parse(text)[0], price = num(j.trade_price), prev = num(j.prev_closing_price);
+    if (isNaN(price)) { return null; }
+    return { price: price, prev: isNaN(prev) ? price : prev };
+  }
+  // 코인게코: {bitcoin: {krw: 1234, krw_24h_change: 1.2}}
+  function parseGecko(text, id) {
+    var o = JSON.parse(text)[id], price = num(o.krw), pct = num(o.krw_24h_change);
+    if (isNaN(price)) { return null; }
+    return { price: price, prev: isNaN(pct) ? price : price / (1 + pct / 100) };
+  }
+
   // Stooq 일별 CSV(Date,Open,High,Low,Close,...) 해석: 마지막 두 날의 종가
   function parseStooq(text) {
     var lines = text.split(/\r?\n/), vals = [], i;
@@ -619,19 +726,10 @@
     return { price: last, prev: prev };
   }
 
-  function updateStocks() {
-    var rows = [], i, j, pages = CONFIG.stockPages;
-    for (i = 0; i < pages.length; i++) {
-      for (j = 0; j < pages[i].rows.length; j++) {
-        if (pages[i].rows[j].src !== "fixed") { rows.push(pages[i].rows[j]); }
-      }
-    }
-    var pending = rows.length, okCount = 0;
-    function finish() {
-      pending--;
-      if (pending === 0) { renderStocks(); setStamp("s-stamp", okCount > 0); }
-    }
     function specUrl(sp) {
+      if (sp.t === "nx")  { return sp.u; }
+      if (sp.t === "up")  { return "https://api.upbit.com/v1/ticker?markets=" + sp.market; }
+      if (sp.t === "cg")  { return "https://api.coingecko.com/api/v3/simple/price?ids=" + sp.id + "&vs_currencies=krw&include_24hr_change=true"; }
       if (sp.t === "ni")  { return "https://m.stock.naver.com/api/index/" + sp.code + "/basic"; }
       if (sp.t === "nb")  { return "https://api.stock.naver.com/marketindex/bond/" + sp.code + "/prices?page=1&pageSize=5"; }
       if (sp.t === "nb2") { return "https://m.stock.naver.com/front-api/v1/marketIndex/prices?category=bond&reutersCode=" + sp.code + "&page=1&pageSize=5"; }
@@ -639,12 +737,37 @@
       return "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sp.sym) + "?range=1d&interval=1d";
     }
     function specParse(sp, text) {
+      if (sp.t === "nx") { return parseNaverGeneric(text, sp.code); }
+      if (sp.t === "up") { return parseUpbit(text); }
+      if (sp.t === "cg") { return parseGecko(text, sp.id); }
       if (sp.t === "ni") { return parseNaverIndex(text); }
       if (sp.t === "nb" || sp.t === "nb2") { return parseNaverSeries(text); }
       if (sp.t === "s") { return parseStooq(text); }
       return parseYahoo(text);
     }
+  function updateStocks() { loadSnapshot(updateStocksNow); }
+  function updateStocksNow() {
+    var rows = [], i, j, pages = CONFIG.stockPages;
+    for (i = 0; i < pages.length; i++) {
+      for (j = 0; j < pages[i].rows.length; j++) {
+        if (pages[i].rows[j].src !== "fixed") { rows.push(pages[i].rows[j]); }
+      }
+    }
+    var pending = rows.length, okCount = 0, okSrc = {};
+    function finish() {
+      pending--;
+      if (pending === 0) {
+        renderStocks(); setStamp("s-stamp", okCount > 0);
+        if (/[?&]debug/.test(window.location.search)) {      // 주소 끝에 ?debug 를 붙이면 항목별 성공/실패 표시
+          var parts = [], q;
+          for (q = 0; q < rows.length; q++) { parts.push(rows[q].name + (okSrc[rkey(rows[q])] ? " O(" + okSrc[rkey(rows[q])] + ")" : " X")); }
+          $("s-stamp").innerHTML = parts.join(" · ");
+        }
+      }
+    }
     function load(r) {
+      var snapQ = snapshot && snapshot.stocks && snapshot.stocks[rkey(r)];
+      if (snapQ) { stockData[rkey(r)] = { price: snapQ.price, prev: snapQ.prev }; okSrc[rkey(r)] = "gh"; okCount++; finish(); return; }
       var list = r.srcs || [{ t: r.src, sym: r.sym }], k = 0;
       function next() {
         if (k >= list.length) { finish(); return; }
@@ -653,7 +776,7 @@
           if (!err) {
             try {
               var d = specParse(sp, text);
-              if (d) { stockData[rkey(r)] = d; okCount++; finish(); return; }
+              if (d) { stockData[rkey(r)] = d; okSrc[rkey(r)] = sp.t + "#" + k; okCount++; finish(); return; }
             } catch (e) {}
           }
           next();
