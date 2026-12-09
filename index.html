@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="대시보드">
+<meta name="format-detection" content="telephone=no">
+<title>대시보드</title>
+<style>
+  /* 따뜻한 색 + 높은 대비. 색은 모두 변수(--)로 모아 두었습니다. (iOS 10 호환: 접두사 병기, grid 미사용) */
+  html {
+    --bg: #f6e7cf;          /* 바탕: 따뜻한 샌드 */
+    --card: #fffaf0;        /* 카드: 크림 */
+    --top1: #ffdca6; --top2: #ffc57f;   /* 위쪽 칸 그라데이션: 호박색 */
+    --text: #2a1a10;        /* 본문: 진한 에스프레소 */
+    --sub: #6a4a34;         /* 보조 글자 */
+    --line: rgba(42,26,16,0.16);
+    --accent: #a14a00;      /* 라벨, 키워드 */
+    --sec: #c2410c;         /* 초 */
+    --hi: #b83a08;          /* 최고 기온 */
+    --lo: #1553b0;          /* 최저 기온 */
+    --up: #d92d20;          /* 상승(빨강) */
+    --down: #1c64c8;        /* 하락(파랑) */
+    --dot: rgba(42,26,16,0.22); --dot-on: #c2410c;
+    --shadow: 0 0.4vmin 1.4vmin rgba(106,60,12,0.16);
+  }
+  html.night {
+    --bg: #1b110a; --card: #2c1c11; --top1: #3d2615; --top2: #2c1b0f;
+    --text: #ffe9cf; --sub: #d1a982; --line: rgba(255,233,207,0.18);
+    --accent: #ffbf73; --sec: #ffa45c; --hi: #ff9b61; --lo: #86bcff;
+    --up: #ff7a6b; --down: #78b4ff;
+    --dot: rgba(255,233,207,0.25); --dot-on: #ffa45c; --shadow: none;
+  }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+  body {
+    font-family: "Apple SD Gothic Neo", -apple-system, "Helvetica Neue", Helvetica, sans-serif;
+    color: var(--text);
+    -webkit-text-size-adjust: 100%;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: rgba(194,65,12,0.12);
+  }
+  .cell {
+    position: absolute; width: 50%; height: 50%; overflow: hidden;
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+    text-align: center; box-sizing: border-box; padding: 3.6vmin;
+  }
+  /* 카드 면 */
+  .cell::before {
+    content: ""; position: absolute; top: 1.2vmin; left: 1.2vmin; right: 1.2vmin; bottom: 1.2vmin;
+    background: var(--card); border-radius: 3vmin; box-shadow: var(--shadow); z-index: 0;
+  }
+  #top     { left: 0;   top: 0;   width: 100%; height: 50%; }
+  #top::before { background: -webkit-linear-gradient(135deg, var(--top1), var(--top2)); background: linear-gradient(135deg, var(--top1), var(--top2)); }
+  #news    { left: 0;   top: 50%; cursor: pointer; }
+  #stock   { left: 50%; top: 50%; cursor: pointer; }
+  #vline, #hline { display: none; }
+
+  .inner { position: relative; z-index: 1; width: 100%; }
+  .tag { font-size: 2.4vmin; font-weight: 600; color: var(--accent); margin-bottom: 1.6vmin; letter-spacing: 0.1vmin; }
+  .stamp { position: absolute; z-index: 1; bottom: 2.6vmin; left: 0; right: 0; font-size: 1.7vmin; color: var(--sub); }
+  .stamp.err { color: var(--sec); font-weight: 600; }
+
+  /* 날짜 + 시간 + 5일 예보 */
+  #date { font-size: 3.8vmin; font-weight: 500; color: var(--text); }
+  #time { font-size: 17vmin; font-weight: 300; line-height: 1.05; letter-spacing: 0.3vmin; color: var(--text); margin: 0.6vmin 0 1.6vmin; }
+  #sec  { font-size: 5vmin; font-weight: 500; color: var(--sec); margin-left: 1vmin; }
+  #fc { display: -webkit-box; display: -webkit-flex; display: flex; width: 92%; max-width: 130vmin; margin: 0 auto;
+        padding-top: 1.8vmin; border-top: 1px solid var(--line); cursor: pointer; }
+  .fd { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; text-align: center; }
+  .fd .dn { font-size: 2.6vmin; color: var(--sub); font-weight: 500; }
+  .fd.today .dn { color: var(--sec); font-weight: 700; }
+  .fd .ic { font-size: 5.2vmin; line-height: 1.3; }
+  .fd .tp { font-size: 2.8vmin; font-weight: 600; }
+  .hi { color: var(--hi); }
+  .lo { color: var(--lo); }
+  .sl { color: var(--sub); margin: 0 0.4vmin; font-weight: 400; }
+
+  /* 뉴스 */
+  #n-list { -webkit-transition: opacity 0.5s; transition: opacity 0.5s; }
+  .nrow { padding: 1vmin 2vmin; }
+  .nrow + .nrow { border-top: 1px solid var(--line); }
+  .nsrc { font-size: 2.1vmin; font-weight: 700; color: var(--accent); margin-bottom: 0.4vmin; }
+  .ntit { font-size: 2.9vmin; line-height: 1.35; color: var(--text); font-weight: 500;
+          overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nrow.fail .ntit { color: var(--sub); font-weight: 400; }
+  .nkw { color: var(--sec); margin-left: 1vmin; }
+
+  /* 증시 (페이지 넘김) */
+  #s-pages { position: relative; height: 31vmin; }
+  .sp { position: absolute; left: 0; right: 0; top: 0; opacity: 0;
+        -webkit-transition: opacity 0.9s; transition: opacity 0.9s; }
+  .sp.on { opacity: 1; }
+  .srow { display: -webkit-box; display: -webkit-flex; display: flex;
+          -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline;
+          padding: 0.9vmin 0; font-size: 2.9vmin; }
+  .sname  { width: 36%; text-align: right; color: var(--sub); font-weight: 500; padding-right: 3%; box-sizing: border-box; }
+  .sprice { width: 36%; text-align: right; color: var(--text); font-weight: 600; }
+  .schg   { width: 28%; text-align: right; font-size: 2.5vmin; font-weight: 700; }
+  .snote  { color: var(--sub); font-weight: 400; }
+  .up   { color: var(--up); }     /* 한국식: 상승 빨강 */
+  .down { color: var(--down); }   /* 하락 파랑 */
+  .flat { color: var(--sub); }
+  .dots { margin-top: 1.2vmin; font-size: 0; }
+  .dot { display: inline-block; width: 1.2vmin; height: 1.2vmin; border-radius: 50%; margin: 0 0.6vmin;
+         background: var(--dot); -webkit-transition: background 0.5s; transition: background 0.5s; }
+  .dot.on { background: var(--dot-on); }
+</style>
+</head>
+<body>
+
+<div id="top" class="cell">
+  <div class="inner">
+    <div id="date"></div>
+    <div><span id="time">--:--</span><span id="sec"></span></div>
+    <div id="fc"><div class="fd"><div class="dn">날씨</div><div class="ic">·</div><div class="tp">불러오는 중</div></div></div>
+  </div>
+  <div class="stamp" id="w-stamp"></div>
+</div>
+
+<div id="news" class="cell">
+  <div class="inner">
+    <div class="tag" id="n-tag">주요 뉴스</div>
+    <div id="n-list"><div class="nrow fail"><div class="ntit">불러오는 중</div></div></div>
+  </div>
+  <div class="stamp" id="n-stamp"></div>
+</div>
+
+<div id="stock" class="cell">
+  <div class="inner">
+    <div id="s-pages"><div class="sp on"><div class="tag">증시</div><div class="srow flat">불러오는 중</div></div></div>
+    <div class="dots" id="s-dots"></div>
+  </div>
+  <div class="stamp" id="s-stamp"></div>
+</div>
+
+<div id="vline"></div>
+<div id="hline"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ 설정 (여기만 고치면 됩니다) ============ */
+  var CONFIG = {
+    // 날씨 위치 (기본: 경기도 안성)
+    locName: "안성",
+    lat: 37.01,
+    lon: 127.27,
+
+    // 클릭 시 이동할 상세 페이지
+    weatherLink: "https://weather.naver.com/",              // 아래 안내 참고: iOS 10 아이패드에는 날씨 앱이 없음
+    newsLink:    "https://news.naver.com/",
+    stockLink:   "https://finance.naver.com/",
+
+    // 뉴스: 3개 매체(표시 순서 고정)의 기사만, 정치 -> 경제 -> 주요 키워드 순서로 표시
+    // 각 매체의 자체 RSS를 우선 사용하고, 실패하면 구글 뉴스 검색(매체 도메인 한정)으로 대신합니다.
+    newsSources: [
+      { name: "조선일보", domain: "chosun.com", feeds: {
+          politics: "https://www.chosun.com/arc/outboundfeeds/rss/category/politics/?outputType=xml",
+          economy:  "https://www.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml",
+          all:      "https://www.chosun.com/arc/outboundfeeds/rss/?outputType=xml" } },
+      { name: "한겨레", domain: "hani.co.kr", feeds: {
+          politics: "https://www.hani.co.kr/rss/politics/",
+          economy:  "https://www.hani.co.kr/rss/economy/",
+          all:      "https://www.hani.co.kr/rss/" } },
+      { name: "연합뉴스", domain: "yna.co.kr", feeds: {
+          politics: "https://www.yna.co.kr/rss/politics.xml",
+          economy:  "https://www.yna.co.kr/rss/economy.xml",
+          all:      "https://www.yna.co.kr/rss/news.xml" } }
+    ],
+    newsCategories: [
+      { key: "politics", label: "정치", term: "정치" },
+      { key: "economy",  label: "경제", term: "경제" },
+      { key: "keyword",  label: "주요 키워드" }
+    ],
+    newsPerSource: 3,   // 분야마다 매체별로 돌려 보여줄 기사 수
+    newsSeconds: 10,    // 기사 넘김 간격(초)
+
+    // 증시: 페이지(챕터)별 항목. src: y=야후 파이낸스, s=Stooq, fixed=직접 입력값
+    stockPages: [
+      { title: "국내 증시", rows: [
+        // srcs: 위에서부터 차례로 시도 (ni=네이버 지수, nb/nb2=네이버 채권, y=야후, s=Stooq)
+        { name: "코스피", key: "KOSPI", d: 2, srcs: [ { t: "ni", code: "KOSPI" }, { t: "y", sym: "^KS11" } ] },
+        { name: "코스닥", key: "KOSDAQ", d: 2, srcs: [ { t: "ni", code: "KOSDAQ" }, { t: "y", sym: "^KQ11" } ] },
+        { name: "국고채 10년", key: "KR10Y", kind: "yield", srcs: [ { t: "nb", code: "KR10YT=RR" }, { t: "nb2", code: "KR10YT=RR" }, { t: "s", sym: "10ykry.b" } ] },
+        // 기준금리는 실시간 값이 아니라 금통위 결정 때만 바뀝니다. 바뀌면 여기만 수정하세요.
+        { name: "기준금리",    src: "fixed", value: "3.25%", note: "26.11.26 인상" }
+      ]},
+      { title: "미국 증시", rows: [
+        { name: "나스닥",    src: "y", sym: "^IXIC", d: 2 },
+        { name: "S&P 500",   src: "y", sym: "^GSPC", d: 2 },
+        { name: "다우존스",  src: "y", sym: "^DJI",  d: 2 },
+        { name: "달러 환율", src: "y", sym: "KRW=X", d: 2, suffix: "원" }
+      ]},
+      { title: "기타", rows: [
+        { name: "금",          src: "y", sym: "GC=F",    d: 2, prefix: "$" },
+        { name: "비트코인",    src: "y", sym: "BTC-USD", d: 0, prefix: "$" },
+        { name: "이더리움",    src: "y", sym: "ETH-USD", d: 2, prefix: "$" },
+        { name: "유가(WTI)",   src: "y", sym: "CL=F",    d: 2, prefix: "$" }
+      ]}
+    ],
+    pageSeconds: 8,   // 증시 페이지 넘김 간격(초)
+
+    // 밤 모드: 이 시간대에는 눈부시지 않게 어두운 갈색 테마로 자동 전환 (끄려면 nightMode: false)
+    nightMode: true,
+    nightStart: 22,   // 22시부터
+    nightEnd: 6,      // 6시까지
+
+    // 갱신 주기 (분)
+    weatherEveryMin: 15,
+    newsEveryMin: 5,
+    stockEveryMin: 2,
+
+    // 페이지 전체 새로고침 주기 (시간) - 메모리 누수 방지, 0이면 끔
+    reloadEveryHours: 6
+  };
+
+  // 브라우저가 직접 접근할 수 없는 사이트(CORS)용 중계 서버 (앞쪽부터 시도)
+  var PROXIES = [
+    function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
+    function (u) { return "https://corsproxy.io/?" + encodeURIComponent(u); }
+  ];
+
+  /* ============ 공통 도구 ============ */
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function nowStamp() {
+    var d = new Date();
+    return pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  // XMLHttpRequest 사용 (구형 사파리 호환). 실패 시 cb(err), 성공 시 cb(null, text)
+  function httpGet(url, cb) {
+    var done = false;
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", url, true);
+    xhr.timeout = 15000;
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || done) { return; }
+      done = true;
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) { cb(null, xhr.responseText); }
+      else { cb(new Error("HTTP " + xhr.status)); }
+    };
+    xhr.ontimeout = function () { if (!done) { done = true; cb(new Error("timeout")); } };
+    xhr.onerror = function () { if (!done) { done = true; cb(new Error("network")); } };
+    try { xhr.send(); } catch (e) { if (!done) { done = true; cb(e); } }
+  }
+
+  // 중계 서버를 차례로 시도
+  function viaProxy(url, cb) {
+    var i = 0;
+    function next() {
+      if (i >= PROXIES.length) { cb(new Error("all proxies failed")); return; }
+      var p = PROXIES[i++](url);
+      httpGet(p, function (err, text) { if (err) { next(); } else { cb(null, text); } });
+    }
+    next();
+  }
+
+  function setStamp(id, ok) {
+    var el = $(id);
+    el.className = "stamp" + (ok ? "" : " err");
+    el.innerHTML = ok ? ("업데이트 " + nowStamp()) : ("갱신 실패 · 이전 정보 표시 중 (" + nowStamp() + ")");
+  }
+
+  // 한 작업을 주기적으로 반복. 한 번 실패해도 절대 멈추지 않음.
+  function every(fn, minutes) {
+    function run() {
+      try { fn(); } catch (e) {}
+    }
+    run();
+    setInterval(run, minutes * 60 * 1000);
+    // 화면이 다시 보일 때(잠자기 해제 등) 즉시 한 번 더 갱신
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { run(); }
+    }, false);
+    window.addEventListener("online", run, false);
+  }
+
+  /* ============ 1. 날짜 + 24시간 시계 ============ */
+  var DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  function tick() {
+    var d = new Date();
+    $("time").innerHTML = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    $("sec").innerHTML = pad(d.getSeconds());
+    $("date").innerHTML = d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + DAYS[d.getDay()] + "요일";
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ============ 2. 5일 예보 (Open-Meteo, 키 불필요) ============ */
+  var WICON = {
+    0: "☀️", 1: "🌤", 2: "⛅", 3: "☁️", 45: "🌫", 48: "🌫",
+    51: "🌦", 53: "🌦", 55: "🌦", 56: "🌧", 57: "🌧",
+    61: "🌧", 63: "🌧", 65: "🌧", 66: "🌧", 67: "🌧",
+    71: "❄️", 73: "❄️", 75: "❄️", 77: "❄️",
+    80: "🌦", 81: "🌦", 82: "🌧", 85: "❄️", 86: "❄️",
+    95: "⛈", 96: "⛈", 99: "⛈"
+  };
+
+  function updateWeather() {
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CONFIG.lat + "&longitude=" + CONFIG.lon +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+      "&timezone=Asia%2FSeoul&forecast_days=5";
+    httpGet(url, function (err, text) {
+      if (err) { setStamp("w-stamp", false); return; }
+      try {
+        var dly = JSON.parse(text).daily, html = "", i;
+        for (i = 0; i < dly.time.length && i < 5; i++) {
+          var p = dly.time[i].split("-");
+          var wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+          html += '<div class="fd' + (i === 0 ? ' today' : '') + '">' +
+                  '<div class="dn">' + (i === 0 ? "오늘" : DAYS[wd]) + '</div>' +
+                  '<div class="ic">' + (WICON[dly.weather_code[i]] || "🌡") + '</div>' +
+                  '<div class="tp"><span class="hi">' + Math.round(dly.temperature_2m_max[i]) + '°</span>' +
+                  '<span class="sl">/</span><span class="lo">' + Math.round(dly.temperature_2m_min[i]) + '°</span></div></div>';
+        }
+        $("fc").innerHTML = html;
+        setStamp("w-stamp", true);
+      } catch (e) { setStamp("w-stamp", false); }
+    });
+  }
+
+  /* ============ 3. 뉴스 (조선일보 · 한겨레 · 연합뉴스 / 정치 → 경제 → 키워드) ============ */
+  var newsData = {};   // 분야 -> { 매체명 -> [{title, link, kw}] }
+  var newsFail = {};   // 분야 -> { 매체명 -> true }
+  var nIdx = 0;
+
+  function cleanTitle(t) {
+    var cut = t.lastIndexOf(" - ");            // 구글뉴스 대체 피드는 "제목 - 언론사" 형식
+    return cut > 10 ? t.substring(0, cut) : t;
+  }
+
+  function newsTotalSlides() { return CONFIG.newsCategories.length * CONFIG.newsPerSource; }
+
+  function newsRowsHtml() {
+    var K = CONFIG.newsPerSource, idx = nIdx % newsTotalSlides();
+    var cat = CONFIG.newsCategories[Math.floor(idx / K)], k = idx % K;
+    var src = CONFIG.newsSources, html = "", i;
+    $("n-tag").innerHTML = "주요 뉴스 · " + esc(cat.label) + " " + (k + 1) + "/" + K;
+    for (i = 0; i < src.length; i++) {          // 순서 고정: 조선일보, 한겨레, 연합뉴스
+      var s = src[i];
+      var list = (newsData[cat.key] || {})[s.name];
+      if (list && list.length) {
+        var it = list[k % list.length];
+        html += '<div class="nrow" data-link="' + esc(it.link) + '"><div class="nsrc">' + esc(s.name) +
+                (it.kw ? '<span class="nkw">#' + esc(it.kw) + '</span>' : '') +
+                '</div><div class="ntit">' + esc(cleanTitle(it.title)) + '</div></div>';
+      } else {
+        var failed = (newsFail[cat.key] || {})[s.name];
+        html += '<div class="nrow fail"><div class="nsrc">' + esc(s.name) +
+                '</div><div class="ntit">' + (failed ? "기사를 불러오지 못했습니다" : "불러오는 중") + '</div></div>';
+      }
+    }
+    return html;
+  }
+
+  function renderNews() { $("n-list").innerHTML = newsRowsHtml(); }
+
+  function parseRssXml(text, limit) {
+    var doc = new DOMParser().parseFromString(text, "text/xml");
+    var nodes = doc.getElementsByTagName("item"), out = [], i;
+    for (i = 0; i < nodes.length && out.length < limit; i++) {
+      var t = nodes[i].getElementsByTagName("title")[0];
+      var l = nodes[i].getElementsByTagName("link")[0];
+      if (t && l && t.textContent) { out.push({ title: t.textContent.replace(/^\s+|\s+$/g, ""), link: l.textContent.replace(/^\s+|\s+$/g, "") }); }
+    }
+    return out;
+  }
+
+  // 피드 하나 가져오기. preferRaw=true면 원문 XML(항목 많음)을 먼저, 아니면 rss2json을 먼저 시도
+  function fetchFeed(rssUrl, preferRaw, limit, cb) {
+    function viaJson(next) {
+      var u1 = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rssUrl);
+      httpGet(u1, function (err, text) {
+        if (!err) {
+          try {
+            var j = JSON.parse(text), items = [], i;
+            if (j.status === "ok" && j.items && j.items.length) {
+              for (i = 0; i < j.items.length && i < limit; i++) { items.push({ title: j.items[i].title, link: j.items[i].link }); }
+              cb(items); return;
+            }
+          } catch (e) {}
+        }
+        next();
+      });
+    }
+    function viaRaw(next) {
+      viaProxy(rssUrl, function (err, xml) {
+        if (!err) {
+          try { var out = parseRssXml(xml, limit); if (out.length) { cb(out); return; } } catch (e) {}
+        }
+        next();
+      });
+    }
+    var first = preferRaw ? viaRaw : viaJson, second = preferRaw ? viaJson : viaRaw;
+    first(function () { second(function () { cb(null); }); });
+  }
+
+  // 여러 주소를 차례로 시도(자체 RSS -> 구글 뉴스 검색 대체)
+  function fetchChain(urls, preferRaw, limit, cb) {
+    var i = 0;
+    function next() {
+      if (i >= urls.length) { cb(null); return; }
+      fetchFeed(urls[i++], preferRaw, limit, function (items) { if (items && items.length) { cb(items); } else { next(); } });
+    }
+    next();
+  }
+
+  function googleFeed(domain, term) {
+    return "https://news.google.com/rss/search?q=" + encodeURIComponent("site:" + domain + (term ? " " + term : "") + " when:1d") +
+           "&hl=ko&gl=KR&ceid=KR:ko";
+  }
+
+  /* --- 간이 키워드 추출: 최근 제목들에서 자주 등장하는 단어 --- */
+  var STOP = {};
+  ("기자 오늘 올해 내년 지난 이번 최근 관련 대한 위한 통해 이후 예정 발표 공개 논란 속보 단독 종합 사진 영상 " +
+   "연합뉴스 조선일보 한겨레 조선닷컴 대해 따라 모든 일부 가운데 이상 이하 사이 현재 직접 계속 다시 이미 또한 하지 " +
+   "있다 없다 한다 했다 된다 됐다 밝혔다 말했다 전망 가능성 우려 추진 지원 시작 결정 확대 강화 개최 진행").split(" ").forEach(function (w) { STOP[w] = true; });
+  var PARTICLE = /(으로|에서|에게|에는|에도|까지|부터|처럼|보다|이라|라고|하며|하고|들이|들은|들을|한다|했다|은|는|이|가|을|를|의|에|로|도|와|과|만)$/;
+
+  function tokenize(title) {
+    var raw = cleanTitle(title).replace(/[^가-힣A-Za-z0-9]+/g, " ").split(" "), out = [], i;
+    for (i = 0; i < raw.length; i++) {
+      var w = raw[i];
+      if (!w) { continue; }
+      var stem = w.replace(PARTICLE, "");
+      if (stem.length >= 2) { w = stem; }
+      if (w.length < 2 || /^[0-9]+$/.test(w) || STOP[w]) { continue; }
+      out.push(w);
+    }
+    return out;
+  }
+
+  // items에서 상위 키워드 순서대로 기사를 하나씩 뽑음. exclude: 이미 쓴 링크 집합
+  function keywordPicks(items, exclude, want) {
+    var df = {}, i, j, w;
+    for (i = 0; i < items.length; i++) {
+      var seen = {}, toks = tokenize(items[i].title);
+      for (j = 0; j < toks.length; j++) { w = toks[j]; if (!seen[w]) { seen[w] = true; df[w] = (df[w] || 0) + 1; } }
+    }
+    var ranked = [];
+    for (w in df) { if (df.hasOwnProperty(w) && df[w] >= 2) { ranked.push(w); } }
+    ranked.sort(function (a, b) { return df[b] - df[a] || b.length - a.length; });
+    var picks = [], used = {};
+    for (i = 0; i < ranked.length && picks.length < want; i++) {
+      for (j = 0; j < items.length; j++) {
+        if (!exclude[items[j].link] && !used[items[j].link] && items[j].title.indexOf(ranked[i]) >= 0) {
+          picks.push({ title: items[j].title, link: items[j].link, kw: ranked[i] });
+          used[items[j].link] = true;
+          break;
+        }
+      }
+    }
+    for (j = 0; j < items.length && picks.length < want; j++) {   // 키워드가 부족하면 남은 최신 기사로 채움
+      if (!exclude[items[j].link] && !used[items[j].link]) { picks.push({ title: items[j].title, link: items[j].link }); used[items[j].link] = true; }
+    }
+    return picks;
+  }
+
+  function updateNews() {
+    var outs = CONFIG.newsSources, K = CONFIG.newsPerSource, pending = outs.length * 3, okCount = 0, allFeeds = {}, i;
+    function done() {
+      pending--;
+      if (pending > 0) { return; }
+      var kwCat = "keyword", j, n;
+      newsData[kwCat] = newsData[kwCat] || {};
+      newsFail[kwCat] = newsFail[kwCat] || {};
+      for (j = 0; j < outs.length; j++) {
+        var name = outs[j].name, all = allFeeds[name];
+        if (all && all.length) {
+          var excl = {}, cats = ["politics", "economy"], c, m;      // 정치/경제 쪽에 이미 나오는 기사는 제외
+          for (c = 0; c < cats.length; c++) {
+            var l = (newsData[cats[c]] || {})[name] || [];
+            for (m = 0; m < l.length && m < K; m++) { excl[l[m].link] = true; }
+          }
+          newsData[kwCat][name] = keywordPicks(all, excl, K);
+          newsFail[kwCat][name] = false;
+        } else { newsFail[kwCat][name] = true; }
+      }
+      renderNews();
+      setStamp("n-stamp", okCount > 0);
+    }
+    function job(o, key, term, preferRaw, limit) {
+      var urls = [o.feeds[key === "all" ? "all" : key], googleFeed(o.domain, term)];
+      fetchChain(urls, preferRaw, limit, function (items) {
+        if (key === "all") { if (items) { allFeeds[o.name] = items; okCount++; } }
+        else {
+          newsData[key] = newsData[key] || {}; newsFail[key] = newsFail[key] || {};
+          if (items) { newsData[key][o.name] = items; newsFail[key][o.name] = false; okCount++; }
+          else { newsFail[key][o.name] = true; }
+        }
+        done();
+      });
+    }
+    for (i = 0; i < outs.length; i++) {
+      job(outs[i], "politics", "정치", false, 10);
+      job(outs[i], "economy", "경제", false, 10);
+      job(outs[i], "all", "", true, 100);
+    }
+  }
+
+  // 기사 자동 넘김 (부드럽게 사라졌다가 바뀜)
+  setInterval(function () {
+    var el = $("n-list");
+    nIdx++;
+    el.style.opacity = "0";
+    setTimeout(function () { renderNews(); el.style.opacity = "1"; }, 550);
+  }, CONFIG.newsSeconds * 1000);
+
+  /* ============ 4. 증시 (페이지 넘김) ============ */
+  var stockData = {};   // sym -> {price, prev}
+  var pageIdx = 0;
+  function rkey(r) { return r.key || r.sym; }
+
+  function fmtNum(v, digits) {
+    if (v === null || v === undefined || isNaN(v)) { return "—"; }
+    var parts = v.toFixed(digits).split("."), ip = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return parts.length > 1 ? ip + "." + parts[1] : ip;
+  }
+
+  function rowHtml(r) {
+    if (r.src === "fixed") {
+      return '<div class="srow"><span class="sname">' + esc(r.name) + '</span>' +
+             '<span class="sprice">' + esc(r.value) + '</span>' +
+             '<span class="schg snote">' + esc(r.note || "") + '</span></div>';
+    }
+    var d = stockData[rkey(r)];
+    if (!d) {
+      return '<div class="srow"><span class="sname">' + esc(r.name) + '</span><span class="sprice">—</span><span class="schg flat"></span></div>';
+    }
+    var diff = d.price - d.prev, cls = diff > 0 ? "up" : (diff < 0 ? "down" : "flat");
+    var arrow = diff > 0 ? "▲" : (diff < 0 ? "▼" : "–"), price, chg;
+    if (r.kind === "yield") {
+      price = fmtNum(d.price, 3) + "%";
+      chg = arrow + " " + Math.abs(diff).toFixed(3) + "%p";
+    } else {
+      price = (r.prefix || "") + fmtNum(d.price, r.d) + (r.suffix || "");
+      chg = arrow + " " + Math.abs(d.prev ? diff / d.prev * 100 : 0).toFixed(2) + "%";
+    }
+    return '<div class="srow"><span class="sname">' + esc(r.name) + '</span>' +
+           '<span class="sprice">' + price + '</span><span class="schg ' + cls + '">' + chg + '</span></div>';
+  }
+
+  function renderStocks() {
+    var pages = CONFIG.stockPages, html = "", dots = "", i, j;
+    for (i = 0; i < pages.length; i++) {
+      html += '<div class="sp' + (i === pageIdx ? ' on' : '') + '"><div class="tag">' + esc(pages[i].title) + '</div>';
+      for (j = 0; j < pages[i].rows.length; j++) { html += rowHtml(pages[i].rows[j]); }
+      html += '</div>';
+      dots += '<span class="dot' + (i === pageIdx ? ' on' : '') + '"></span>';
+    }
+    $("s-pages").innerHTML = html;
+    $("s-dots").innerHTML = dots;
+  }
+
+  // 야후 파이낸스 응답 해석
+  function parseYahoo(text) {
+    var m = JSON.parse(text).chart.result[0].meta;
+    var prev = (m.chartPreviousClose !== undefined) ? m.chartPreviousClose : m.previousClose;
+    if (typeof m.regularMarketPrice !== "number") { return null; }
+    return { price: m.regularMarketPrice, prev: prev };
+  }
+
+  function num(v) {
+    if (typeof v === "number") { return v; }
+    if (v === undefined || v === null) { return NaN; }
+    return parseFloat(String(v).replace(/,/g, ""));
+  }
+
+  // 네이버 지수 basic: {closePrice, compareToPreviousClosePrice, fluctuationsRatio, ...}
+  function parseNaverIndex(text) {
+    var j = JSON.parse(text);
+    if (j.datas && j.datas[0]) { j = j.datas[0]; }
+    var price = num(j.closePrice), ratio = num(j.fluctuationsRatio), diff = num(j.compareToPreviousClosePrice);
+    var dir = j.compareToPreviousPrice ? String(j.compareToPreviousPrice.name || j.compareToPreviousPrice.text || "") : "";
+    if (isNaN(price)) { return null; }
+    if (!isNaN(diff)) {
+      if (/FALL|하락/i.test(dir)) { diff = -Math.abs(diff); }
+      else if (/RIS|상승/i.test(dir)) { diff = Math.abs(diff); }
+    } else if (!isNaN(ratio)) { diff = price - price / (1 + ratio / 100); }
+    else { diff = 0; }
+    return { price: price, prev: price - diff };
+  }
+
+  // 네이버 시세 목록(채권 등): 최근 날짜순 배열의 앞 두 개 종가
+  function parseNaverSeries(text) {
+    var j = JSON.parse(text);
+    var arr = Object.prototype.toString.call(j) === "[object Array]" ? j : (j.result || j.datas || j.prices || []);
+    if (!arr.length) { return null; }
+    if (arr[0].localTradedAt) {
+      arr = arr.slice().sort(function (a, b) { return a.localTradedAt < b.localTradedAt ? 1 : (a.localTradedAt > b.localTradedAt ? -1 : 0); });
+    }
+    var price = num(arr[0].closePrice);
+    if (isNaN(price)) { return null; }
+    var prev = arr.length > 1 ? num(arr[1].closePrice) : price;
+    return { price: price, prev: isNaN(prev) ? price : prev };
+  }
+
+  // Stooq 일별 CSV(Date,Open,High,Low,Close,...) 해석: 마지막 두 날의 종가
+  function parseStooq(text) {
+    var lines = text.split(/\r?\n/), vals = [], i;
+    for (i = 0; i < lines.length; i++) {
+      var c = lines[i].split(",");
+      if (c.length >= 5 && /^\d{4}-\d{2}-\d{2}$/.test(c[0])) {
+        var v = parseFloat(c[4]);
+        if (!isNaN(v)) { vals.push(v); }
+      }
+    }
+    if (!vals.length) { return null; }
+    var last = vals[vals.length - 1], prev = vals.length > 1 ? vals[vals.length - 2] : last;
+    return { price: last, prev: prev };
+  }
+
+  function updateStocks() {
+    var rows = [], i, j, pages = CONFIG.stockPages;
+    for (i = 0; i < pages.length; i++) {
+      for (j = 0; j < pages[i].rows.length; j++) {
+        if (pages[i].rows[j].src !== "fixed") { rows.push(pages[i].rows[j]); }
+      }
+    }
+    var pending = rows.length, okCount = 0;
+    function finish() {
+      pending--;
+      if (pending === 0) { renderStocks(); setStamp("s-stamp", okCount > 0); }
+    }
+    function specUrl(sp) {
+      if (sp.t === "ni")  { return "https://m.stock.naver.com/api/index/" + sp.code + "/basic"; }
+      if (sp.t === "nb")  { return "https://api.stock.naver.com/marketindex/bond/" + sp.code + "/prices?page=1&pageSize=5"; }
+      if (sp.t === "nb2") { return "https://m.stock.naver.com/front-api/v1/marketIndex/prices?category=bond&reutersCode=" + sp.code + "&page=1&pageSize=5"; }
+      if (sp.t === "s")   { return "https://stooq.com/q/d/l/?s=" + encodeURIComponent(sp.sym) + "&i=d"; }
+      return "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sp.sym) + "?range=1d&interval=1d";
+    }
+    function specParse(sp, text) {
+      if (sp.t === "ni") { return parseNaverIndex(text); }
+      if (sp.t === "nb" || sp.t === "nb2") { return parseNaverSeries(text); }
+      if (sp.t === "s") { return parseStooq(text); }
+      return parseYahoo(text);
+    }
+    function load(r) {
+      var list = r.srcs || [{ t: r.src, sym: r.sym }], k = 0;
+      function next() {
+        if (k >= list.length) { finish(); return; }
+        var sp = list[k++];
+        viaProxy(specUrl(sp), function (err, text) {
+          if (!err) {
+            try {
+              var d = specParse(sp, text);
+              if (d) { stockData[rkey(r)] = d; okCount++; finish(); return; }
+            } catch (e) {}
+          }
+          next();
+        });
+      }
+      next();
+    }
+    for (i = 0; i < rows.length; i++) { load(rows[i]); }
+  }
+
+  // 페이지 자동 넘김
+  renderStocks();
+  setInterval(function () {
+    var n = CONFIG.stockPages.length, sps = document.getElementsByClassName("sp"),
+        dts = document.getElementsByClassName("dot"), k;
+    if (!sps.length) { return; }
+    pageIdx = (pageIdx + 1) % n;
+    for (k = 0; k < sps.length; k++) { sps[k].className = "sp" + (k === pageIdx ? " on" : ""); }
+    for (k = 0; k < dts.length; k++) { dts[k].className = "dot" + (k === pageIdx ? " on" : ""); }
+  }, CONFIG.pageSeconds * 1000);
+
+  /* ============ 클릭 동작 ============ */
+  $("fc").addEventListener("click", function () { window.location.href = CONFIG.weatherLink; }, false);
+  $("stock").addEventListener("click", function () { window.location.href = CONFIG.stockLink; }, false);
+  $("news").addEventListener("click", function (e) {
+    var el = e.target || e.srcElement, link = null;
+    while (el && el !== this) {
+      if (el.getAttribute && el.getAttribute("data-link")) { link = el.getAttribute("data-link"); break; }
+      el = el.parentNode;
+    }
+    window.location.href = link || CONFIG.newsLink;   // 기사 줄을 누르면 그 기사, 그 밖은 뉴스 홈
+  }, false);
+
+  /* ============ 테마 (낮/밤 자동 전환) ============ */
+  function applyTheme() {
+    var h = new Date().getHours(), night = false;
+    if (CONFIG.nightMode) {
+      night = (CONFIG.nightStart > CONFIG.nightEnd) ? (h >= CONFIG.nightStart || h < CONFIG.nightEnd)
+                                                    : (h >= CONFIG.nightStart && h < CONFIG.nightEnd);
+    }
+    document.documentElement.className = night ? "night" : "";
+  }
+  applyTheme();
+  setInterval(applyTheme, 60 * 1000);
+
+  /* ============ 자동 갱신 시작 ============ */
+  every(updateWeather, CONFIG.weatherEveryMin);
+  every(updateNews, CONFIG.newsEveryMin);
+  every(updateStocks, CONFIG.stockEveryMin);
+
+  // 장시간 구동 대비: 일정 시간마다 페이지 새로고침 (인터넷이 연결돼 있을 때만)
+  if (CONFIG.reloadEveryHours > 0) {
+    setInterval(function () {
+      if (navigator.onLine !== false) { window.location.reload(); }
+    }, CONFIG.reloadEveryHours * 3600 * 1000);
+  }
+
+  // 상세 페이지에서 돌아왔을 때(뒤로가기 캐시) 상태 복구
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { tick(); } }, false);
+
+  // 스크롤/확대 방지
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, false);
+})();
+</script>
+</body>
+</html>
