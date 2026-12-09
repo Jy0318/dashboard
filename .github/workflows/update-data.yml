@@ -1,0 +1,40 @@
+name: update-data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 시세와 뉴스 가져오기
+        run: node scripts/fetch-data.mjs
+
+      - name: data 브랜치에 저장 (기록을 쌓지 않고 매번 덮어씀)
+        run: |
+          mkdir -p /tmp/out
+          cp data.json /tmp/out/data.json
+          cd /tmp/out
+          git init -q
+          git checkout -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -q -m "update data"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
